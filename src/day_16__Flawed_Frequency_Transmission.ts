@@ -7,6 +7,9 @@ import * as readline from 'readline';
  * 
  * https://www.reddit.com/r/adventofcode/comments/ebai4g/2019_day_16_solutions/
  * 
+ * https://github.com/ea234/Advent_of_Code_2019/blob/main/src/day_16__Flawed_Frequency_Transmission.ts
+ * 
+ * 
  * /home/ea234/.nvm/versions/node/v20.16.0/bin/node ./dist/day16/day_16__Flawed_Frequency_Transmission.js
  * 
  * Day 16: Flawed Frequency Transmission
@@ -67,9 +70,8 @@ import * as readline from 'readline';
  * Result Part 1 = 89576828
  * Result Part 2 = 0
  * 
+ * 
  */
-
-type RepeatType = Record< number, number[] >;
 
 function wl( pString : string ) // wl = short for "writeLog"
 {
@@ -90,71 +92,13 @@ function padL( pInput : string | number, pPadLeft : number ) : string
 }
 
 
-function getRepeatType( pInputVector : number[], pKnzDebug : boolean ) : RepeatType
+function calcIntegrated2Vektors( pInputVector : Uint8Array, pCalculateXPhases : number, pKnzDebug : boolean ) : Uint8Array
 {
-    let repeat_vectors : RepeatType = {};
-
     let repeat_pattern : number[] = [ 0, 1, 0, -1 ];
 
-    for ( let digit_nr_out : number = 1; digit_nr_out <= pInputVector.length; digit_nr_out++ )
-    {
-        let vector_cur  : number[] = [ ...pInputVector ];
-        let vector_idx  : number = 0;
-        let repeat_idx  : number = 0;
-        let repeat_nr   : number = 0;
-        let skip_marker : number = 1;
-
-        for ( let round_repeat : number = 1; round_repeat <= pInputVector.length + 3; round_repeat++ )
-        {
-            if ( skip_marker === 1)
-            {
-                skip_marker = 0;
-            }
-            else
-            {
-                vector_cur[ vector_idx ] = repeat_pattern[ repeat_idx ]!;
-
-                vector_idx++;
-            }
-
-            repeat_nr++;
-
-            if ( repeat_nr === digit_nr_out )
-            {
-                repeat_nr = 0;
-                
-                repeat_idx++;
-
-                if ( repeat_idx === repeat_pattern.length )
-                {
-                    repeat_idx = 0;
-                }
-            }
-        }
-
-        repeat_vectors[ digit_nr_out - 1 ] = vector_cur;
-    }
-
-    if ( pKnzDebug )
-    {
-        wl( "" );
-        wl( "Repeat Patterns" );
-
-        for ( let digit_nr_out : number = 0; digit_nr_out < 8; digit_nr_out++ )
-        {
-            wl( "Repeat pattern for digit nr " + digit_nr_out + " = " + repeat_vectors[ digit_nr_out ] );
-        }
-
-        wl( "" );
-    }
-
-    return repeat_vectors;
-}
-
-
-function calcOutputVector( pInputVector : number[], pRepeatType : RepeatType, pCalculateXPhases : number, pKnzDebug : boolean ) : number[]
-{
-    let output_signal : number[] = [ ...pInputVector ];
+    let read_vector  : Uint8Array = pInputVector.slice();
+    let write_vector : Uint8Array = pInputVector.slice();
+    let temp_vector  : Uint8Array;
 
     /*
      * Outer loop for number of phases
@@ -163,68 +107,101 @@ function calcOutputVector( pInputVector : number[], pRepeatType : RepeatType, pC
     {
         /*
          * Get the input values from the last output values 
+         *
+         * Vector swap
          */
-        let x_input_signal : number[] = [ ...output_signal ];
+        temp_vector = read_vector;
+
+        read_vector = write_vector;
+
+        write_vector = temp_vector
 
         /*
          * Calculate each output position
          */
-        for ( let outp_idx = 0; outp_idx < x_input_signal.length; outp_idx++ )
+        for ( let outp_idx = 0; outp_idx < read_vector.length; outp_idx++ )
         {
-            /*
-             * Get the repeat vector for the current output position
-             */
-            let cur_repeat_vector : number[] = pRepeatType[ outp_idx ]!;
-
-            let dbg_str : string = ( outp_idx + 1 ) + " = ";
+            let vector_idx  : number = 0;
+            let repeat_idx  : number = 0;
+            let repeat_nr   : number = 0;
 
             /*
              * Set the current output digit to 0
              */
-            output_signal[ outp_idx ]! = 0;
+            write_vector[ outp_idx ]! = 0;
 
             /*
              * Calculate the current output digits
              */
-            for ( let calc_idx = 0; calc_idx < x_input_signal.length; calc_idx++ )
-            {
-                output_signal[ outp_idx ]! += x_input_signal[ calc_idx ]! * cur_repeat_vector[ calc_idx ]!;
 
-                if ( pKnzDebug )
+            let dbg_str : string = ( outp_idx + 1 ) + " = ";
+
+            for ( let calc_index : number = -1; calc_index < pInputVector.length; calc_index++ )
+            {
+                if ( calc_index >= 0 )
                 {
-                    dbg_str += ( calc_idx === 0 ? "" : " + " ) + x_input_signal[ calc_idx ]! + " * " + padL( cur_repeat_vector[ calc_idx ]!, 2 );
+                    if ( repeat_pattern[ repeat_idx ]! != 0 )
+                    {
+                        write_vector[ outp_idx ]! += read_vector[ calc_index ]! * repeat_pattern[ repeat_idx ]!;
+                    }
+
+                    if ( pKnzDebug )
+                    {
+                        dbg_str += ( calc_index < 1 ? "" : " + " ) + read_vector[ calc_index ]! + " * " + padL( repeat_pattern[ repeat_idx ]!, 2 );
+                    }
+
+                    vector_idx++;
+                }
+
+                repeat_nr++;
+
+                if ( repeat_nr === ( outp_idx + 1 ) )
+                {
+                    repeat_nr = 0;
+                    
+                    repeat_idx++;
+
+                    if ( repeat_idx === repeat_pattern.length )
+                    {
+                        repeat_idx = 0;
+                    }
                 }
             }
 
-            if ( pKnzDebug ) dbg_str += " = " + padL( output_signal[ outp_idx ]!, 3 );
+            if ( pKnzDebug ) dbg_str += " = " + padL( write_vector[ outp_idx ]!, 3 );
 
             /*
              * Only the ones digit is kept: 38 becomes 8, -17 becomes 7
              */
-            output_signal[ outp_idx ]! = Math.abs( output_signal[ outp_idx ]! ) % 10;
+            write_vector[ outp_idx ]! = Math.abs( write_vector[ outp_idx ]! ) % 10;
 
             if ( pKnzDebug )
             {
-                dbg_str += " = " + output_signal[ outp_idx ];
+                dbg_str += " = " + write_vector[ outp_idx ];
 
                 wl( "Calc Digit Nr " + dbg_str );
             }
         }
-        
+
         if ( pKnzDebug ) wl( "" );
     }
 
-    return output_signal;
+    return write_vector;
 }
 
 
-function calcX( pInput : string, pCalculateXPhases : number, pKnzDebug : boolean ) : string
+function calcOutput( pInput : string, pRepeatInput : number, pCalculateXPhases : number, pKnzDebug : boolean ) : string
 {
-    let input_signal : number[] = Array.from( pInput, Number );
+    const repeated = pInput.repeat( pRepeatInput );
 
-    let repeat_type  : RepeatType = getRepeatType( input_signal, pKnzDebug );
+    const input_signal = new Uint8Array(repeated.length);
 
-    let out_vector   : number[]   = calcOutputVector( input_signal, repeat_type, pCalculateXPhases, pKnzDebug );
+    for ( let cur_idx = 0; cur_idx < repeated.length; cur_idx++ ) 
+    {
+        input_signal[cur_idx] = Number( repeated.charAt(cur_idx) );
+    }
+
+    let out_vector   : Uint8Array   = calcIntegrated2Vektors( input_signal, pCalculateXPhases, pKnzDebug );
 
     if ( pKnzDebug )
     {
@@ -244,7 +221,7 @@ function calcX( pInput : string, pCalculateXPhases : number, pKnzDebug : boolean
 
 function calcArray( pArray : string[], pKnzDebug : boolean = true ) : void 
 {
-    let result_part_01 : string = calcX( pArray[0]!, 100, false );
+    let result_part_01 : string = calcOutput( pArray[0]!, 1, 100, false );
     let result_part_02 : number = 0;
 
     wl( "" );
@@ -291,13 +268,19 @@ wl( "" );
 wl( "Day 16: Flawed Frequency Transmission" );
 wl( "" );
 
-calcX( "12345678", 4, true );
+//calcY( "12345678", 1, 4, true );
 
-wl( calcX( "80871224585914546619083218645595", 100, false ) ); // 24176176
-wl( calcX( "19617804207202209144916044189917", 100, false ) ); // 73745418
-wl( calcX( "69317163492948606335995924319873", 100, false ) ); // 52432133
+//wl( calcX( "80871224585914546619083218645595", 1, 100, false ) ); // 24176176
+wl( calcOutput( "80871224585914546619083218645595", 100, 100, false ) ); // 24176176
+//wl( calcX( "19617804207202209144916044189917", 1, 100, false ) ); // 73745418
+//wl( calcX( "69317163492948606335995924319873", 1, 100, false ) ); // 52432133
+
+//wl( calcX( "80871224585914546619083218645595", 100, 100, false ) ); // 24176176
+//wl( calcX( "19617804207202209144916044189917", 10, 100, false ) ); // 73745418
+//wl( calcX( "69317163492948606335995924319873", 10, 100, false ) ); // 52432133
 
 checkReaddatei();
 
 wl( "" )
 wl( "Day 16 - End " );
+
